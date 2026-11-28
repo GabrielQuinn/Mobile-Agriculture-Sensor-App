@@ -1,11 +1,9 @@
-// Shared data shape for one spectrum reading.
-// This is the "contract" the visualization expects from the processing step.
-// Agree on it with Gabe before the final version.
 
+//The shape of ONE sensor reading after its file has been parsed
+// The parser creates objects of this shape, and the chart draws them
 export interface SpectrumReading {
-  id: string;                 // e.g. "sample1"
-  label: string;              // shown to the user, e.g. "Sample 1"
-  wavelengths: number[];      // nm, e.g. 230, 240, ... 900
-  absorbance: (number | null)[]; // same length; null = instrument OVRFLW (no valid reading)
-  peak?: { wavelength: number; absorbance: number }; // supplied by processing once the lab defines it
+  id: string;                     // unique identifier for the reading
+  label: string;                  // label for the reading
+  wavelengths: number[];          // array of wavelength values
+  absorbance: (number | null)[];  // array of absorbance values (can be null)
 }
