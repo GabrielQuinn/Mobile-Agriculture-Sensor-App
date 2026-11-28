@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import SpectrumChart from './Visualization/spectrumChart';
-import { sampleReadings } from './Visualization/sampleData';
+import { loadSampleData } from './Visualization/sampleData';
 
 type View = 'sample1' | 'sample2' | 'both';
 
 export default function App() {
   const [view, setView] = useState<View>('sample1');
-  const readings = view === 'both' ? sampleReadings : sampleReadings.filter((r) => r.id === view);
+  const readings = view === 'both' ? loadSampleData() : loadSampleData().filter((r) => r.id === view);
 
   return (
     <main
