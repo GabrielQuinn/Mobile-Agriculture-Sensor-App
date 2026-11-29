@@ -7,7 +7,13 @@ import { loadSampleData } from '../Visualization/sampleData';
 import type { NewSample } from '../models/savedSample';
 import { db } from './database';
 import { HISTORY_SCHEMA_VERSION } from './historyFile';
-import { exportHistory, importHistory, listSamples, saveSample } from './sampleRepository';
+import {
+  exportHistory,
+  getSample,
+  importHistory,
+  listSamples,
+  saveSample,
+} from './sampleRepository';
 import { HistoryImportError } from './storageErrors';
 
 // Sample 2 starts with OVRFLW values, so it checks that null survives a backup.
@@ -86,6 +92,16 @@ describe('exportHistory and importHistory', () => {
     expect(inRange[0].savedAt).toBe('2026-11-20T00:00:00.000Z');
   });
 
+  it('drops fields the app does not know about', async () => {
+    const [newer] = await saveTwoReadings();
+    await db.samples.clear();
+    const withExtras = { ...newer, extra: 'x', reading: { ...newer.reading, junk: 1 } };
+
+    await importHistory(backupText([withExtras]), 'merge');
+
+    expect(await getSample(newer.id)).toEqual(newer); // no 'extra' or 'junk'
+  });
+
   it('merge skips readings that are already saved', async () => {
     await saveTwoReadings();
     const fileText = await exportHistory();
@@ -124,6 +140,14 @@ describe('importHistory rejects bad files', () => {
     await expect(importHistory('{}', 'merge')).rejects.toThrow(
       'This is not a history backup file.',
     );
+  });
+
+  it('rejects a schema version below 1', async () => {
+    for (const badVersion of [0, -3]) {
+      await expect(importHistory(backupText([], badVersion), 'merge')).rejects.toThrow(
+        'This is not a history backup file.',
+      );
+    }
   });
 
   it('rejects a backup made by a newer version of the app', async () => {

@@ -46,7 +46,13 @@ export function readHistoryFile(jsonText: string): SavedSample[] {
     throw new HistoryImportError('This is not a history backup file.'); // e.g. a CSV
   }
 
-  if (!isObject(file) || !isWholeNumber(file.schemaVersion) || !Array.isArray(file.samples)) {
+  // Version numbers start at 1, so 0 or a negative number means it isn't our file.
+  if (
+    !isObject(file) ||
+    !isWholeNumber(file.schemaVersion) ||
+    file.schemaVersion < 1 ||
+    !Array.isArray(file.samples)
+  ) {
     throw new HistoryImportError('This is not a history backup file.');
   }
   if (file.schemaVersion > HISTORY_SCHEMA_VERSION) {
@@ -59,14 +65,35 @@ export function readHistoryFile(jsonText: string): SavedSample[] {
       throw new HistoryImportError(`This backup file is damaged (sample ${index + 1}).`);
     }
   });
-  // Rewrite every date the same way the app saves them (UTC, e.g. "2026-11-21T04:30:00.000Z").
-  // The history is filtered by comparing dates as text, which only works if they
-  // all use this one format. A hand-edited file might say "2026-11-20" instead.
-  return (file.samples as SavedSample[]).map((sample) => ({
-    ...sample,
+  return (file.samples as SavedSample[]).map(copyKnownFields);
+}
+
+// Builds a clean SavedSample from a checked one, copying only the fields the app
+// knows about. Anything extra in the file (e.g. added by hand) is left behind,
+// so it can't end up in the database or clash with fields added in a later version.
+function copyKnownFields(sample: SavedSample): SavedSample {
+  const { reading } = sample;
+  return {
+    id: sample.id,
+    label: sample.label,
+    fileName: sample.fileName,
+    source: sample.source,
+    // Rewrite every date the same way the app saves them (UTC, e.g. "2026-11-21T04:30:00.000Z").
+    // The history is filtered by comparing dates as text, which only works if they
+    // all use this one format. A hand-edited file might say "2026-11-20" instead.
     capturedAt: new Date(sample.capturedAt).toISOString(),
     savedAt: new Date(sample.savedAt).toISOString(),
-  }));
+    ...(sample.notes !== undefined && { notes: sample.notes }),
+    reading: {
+      id: reading.id,
+      label: reading.label,
+      wavelengths: reading.wavelengths,
+      absorbance: reading.absorbance,
+      ...(reading.peak !== undefined && {
+        peak: { wavelength: reading.peak.wavelength, absorbance: reading.peak.absorbance },
+      }),
+    },
+  };
 }
 
 // --- Small checks used above ---
@@ -88,7 +115,8 @@ function isDateText(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
-// Does this look exactly like a SavedSample (src/models/savedSample.ts)?
+// Does this have every field a SavedSample needs (src/models/savedSample.ts), with the right types?
+// Extra fields are allowed here; copyKnownFields leaves them out.
 function isSavedSample(value: unknown): boolean {
   if (!isObject(value)) return false;
 
