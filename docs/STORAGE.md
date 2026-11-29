@@ -62,7 +62,8 @@ interface SavedSample {
 ## How the rest of the app uses it
 
 Everything goes through `src/storage/sampleRepository.ts`. Nothing else
-imports Dexie.
+imports Dexie, and ESLint reports an error if a file outside `src/storage`
+tries to.
 
 | Function                        | What it does                                                         |
 | ------------------------------- | -------------------------------------------------------------------- |
@@ -72,11 +73,18 @@ imports Dexie.
 | `deleteSample(id)`              | Removes one record.                                                  |
 | `exportHistory({ from?, to? })` | Returns the backup file's text (JSON).                               |
 | `importHistory(jsonText, mode)` | `mode` is `'merge'` or `'replace'`. Returns `{ imported, skipped }`. |
+| `endOfDay(date)`                | The last moment of that day. Use it for `to` (see below).            |
 
+- **Date ranges include both ends, and each end is an exact moment.**
+  `new Date(2026, 10, 20)` is midnight at the start of 20 Nov. To include
+  the whole last day, pass `to: endOfDay(date)`. A start date after the
+  end date, or a date box left empty, gives a `StorageError`.
 - **The UI only gets ready-to-show errors.** Problems such as storage
-  being blocked (Firefox private windows), the disk being full, or a bad
-  backup file are thrown as a `StorageError` or `HistoryImportError`.
-  Their messages are written for the user.
+  being blocked (some private or locked-down browser windows), the disk
+  being full, the app being updated in another tab, or a bad backup file
+  are thrown as a `StorageError` or `HistoryImportError`. Their messages
+  are written for the user. Both classes can be imported from
+  `sampleRepository.ts`.
 - **Ids** come from `crypto.randomUUID()` when it exists. Otherwise
   they're built from `crypto.getRandomValues`, which also works on a
   phone over local Wi-Fi.
@@ -94,6 +102,8 @@ imports Dexie.
 - **Import checks the file first.** It checks `schemaVersion` and the
   shape of every sample before changing anything, so a bad file leaves
   history untouched.
+- **Only known fields are kept.** Anything extra in the file is dropped,
+  and dates are rewritten in the app's own format.
 - **Merge** skips samples whose id is already saved. **Replace** clears
   history first.
 - **CSV summary export** is not part of version 1.
