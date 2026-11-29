@@ -126,11 +126,19 @@ export default function SpectrumChart({ readings, height = 460 }: Props) {
   }, [readings]);
 
   return (
-    <div
-      ref={ref}
-      style={{ width: '100%', height }}
-      role="img"
-      aria-label="Absorbance versus wavelength chart"
-    />
+    <div>
+      {/* Neel's full-screen button. Hidden where the browser can't do it (e.g. iPhone Safari). */}
+      {document.fullscreenEnabled && (
+        <button type="button" onClick={() => ref.current?.requestFullscreen()}>
+          Full screen
+        </button>
+      )}
+      <div
+        ref={ref}
+        style={{ width: '100%', height, background: 'white' }}
+        role="img"
+        aria-label="Absorbance versus wavelength chart"
+      />
+    </div>
   );
 }
