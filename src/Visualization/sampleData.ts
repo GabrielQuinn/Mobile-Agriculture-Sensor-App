@@ -1,4 +1,4 @@
-import { parseData } from './parseData';
+import { parseData } from '../services/parseData';
 import type { SpectrumReading } from '../types/spectrum';
 import csv1 from '../assets/sample-data-1.csv?raw';
 import csv2 from '../assets/sample-data-2.csv?raw';
