@@ -10,7 +10,7 @@ import { loadSampleData } from '../Visualization/sampleData';
 import type { NewSample } from '../models/savedSample';
 import { createId } from './createId';
 import { db } from './database';
-import { getSample, saveSample } from './sampleRepository';
+import { deleteSample, getSample, listSamples, saveSample } from './sampleRepository';
 import { StorageError } from './storageErrors';
 
 // Sample 2 starts with OVRFLW values, so it checks that null is kept.
@@ -106,5 +106,57 @@ describe('createId', () => {
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
     );
     vi.unstubAllGlobals();
+  });
+});
+
+describe('listSamples and deleteSample', () => {
+  // Saves three readings on different days, out of order on purpose.
+  async function saveThreeDays() {
+    for (const day of ['2026-11-01', '2026-11-20', '2026-11-10']) {
+      await saveSample(makeNewSample({ label: day, capturedAt: new Date(`${day}T00:00:00Z`) }));
+    }
+  }
+
+  it('lists all readings newest first', async () => {
+    await saveThreeDays();
+
+    const labels = (await listSamples()).map((sample) => sample.label);
+
+    expect(labels).toEqual(['2026-11-20', '2026-11-10', '2026-11-01']);
+  });
+
+  it('lists only readings inside the range, including both ends', async () => {
+    await saveThreeDays();
+
+    const inRange = await listSamples({
+      from: new Date('2026-11-10T00:00:00Z'),
+      to: new Date('2026-11-20T00:00:00Z'), // exactly the time of the newest reading
+    });
+
+    expect(inRange.map((sample) => sample.label)).toEqual(['2026-11-20', '2026-11-10']);
+  });
+
+  it('accepts a range with only a start or only an end', async () => {
+    await saveThreeDays();
+
+    const fromOnly = await listSamples({ from: new Date('2026-11-15T00:00:00Z') });
+    const toOnly = await listSamples({ to: new Date('2026-11-05T00:00:00Z') });
+
+    expect(fromOnly.map((sample) => sample.label)).toEqual(['2026-11-20']);
+    expect(toOnly.map((sample) => sample.label)).toEqual(['2026-11-01']);
+  });
+
+  it('returns an empty list when nothing is saved', async () => {
+    expect(await listSamples()).toEqual([]);
+  });
+
+  it('deletes one reading and leaves the others', async () => {
+    const kept = await saveSample(makeNewSample({ label: 'kept' }));
+    const removed = await saveSample(makeNewSample({ label: 'removed' }));
+
+    await deleteSample(removed.id);
+
+    expect(await getSample(removed.id)).toBeUndefined();
+    expect(await listSamples()).toEqual([kept]);
   });
 });

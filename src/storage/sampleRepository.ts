@@ -8,6 +8,7 @@
 // If something goes wrong they throw a StorageError whose message can be
 // shown to the user as-is.
 
+import Dexie from 'dexie';
 import type { NewSample, SavedSample } from '../models/savedSample';
 import { createId } from './createId';
 import { db } from './database';
@@ -48,6 +49,41 @@ export async function saveSample(newSample: NewSample): Promise<SavedSample> {
 export async function getSample(id: string): Promise<SavedSample | undefined> {
   try {
     return await db.samples.get(id);
+  } catch (error) {
+    throw toStorageError(error);
+  }
+}
+
+// A date range for listing or exporting history. Both ends are included.
+// Leave out `from` to start at the oldest reading, or `to` to go up to the newest.
+export interface DateRange {
+  from?: Date;
+  to?: Date;
+}
+
+// Returns the saved readings whose sample date (capturedAt) is in the range,
+// newest first. With no range, returns every saved reading.
+export async function listSamples(range: DateRange = {}): Promise<SavedSample[]> {
+  // Dates are stored as ISO text, which sorts in time order, so we can
+  // compare them as text. minKey/maxKey mean "no limit" on that side.
+  const lowest = range.from ? range.from.toISOString() : Dexie.minKey;
+  const highest = range.to ? range.to.toISOString() : Dexie.maxKey;
+
+  try {
+    return await db.samples
+      .where('capturedAt')
+      .between(lowest, highest, true, true) // true, true = include both ends
+      .reverse() // newest first
+      .toArray();
+  } catch (error) {
+    throw toStorageError(error);
+  }
+}
+
+// Removes one saved reading. Does nothing if there is no reading with that id.
+export async function deleteSample(id: string): Promise<void> {
+  try {
+    await db.samples.delete(id);
   } catch (error) {
     throw toStorageError(error);
   }
