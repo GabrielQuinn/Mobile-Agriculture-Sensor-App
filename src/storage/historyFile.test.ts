@@ -73,6 +73,19 @@ describe('exportHistory and importHistory', () => {
     expect(file.samples.map((sample: { label: string }) => sample.label)).toEqual(['Sample 2']);
   });
 
+  it('stores imported dates in the same format as saved ones, so date ranges still work', async () => {
+    const [newer] = await saveTwoReadings();
+    await db.samples.clear();
+    // 11:30 pm on 20 Nov in Ontario is already 21 Nov in UTC.
+    const edited = { ...newer, capturedAt: '2026-11-20T23:30:00-05:00', savedAt: '2026-11-20' };
+
+    await importHistory(backupText([edited]), 'merge');
+
+    const inRange = await listSamples({ from: new Date('2026-11-21T00:00:00Z') });
+    expect(inRange.map((sample) => sample.capturedAt)).toEqual(['2026-11-21T04:30:00.000Z']);
+    expect(inRange[0].savedAt).toBe('2026-11-20T00:00:00.000Z');
+  });
+
   it('merge skips readings that are already saved', async () => {
     await saveTwoReadings();
     const fileText = await exportHistory();

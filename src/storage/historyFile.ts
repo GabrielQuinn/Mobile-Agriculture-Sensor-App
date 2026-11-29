@@ -59,7 +59,14 @@ export function readHistoryFile(jsonText: string): SavedSample[] {
       throw new HistoryImportError(`This backup file is damaged (sample ${index + 1}).`);
     }
   });
-  return file.samples as SavedSample[];
+  // Rewrite every date the same way the app saves them (UTC, e.g. "2026-11-21T04:30:00.000Z").
+  // The history is filtered by comparing dates as text, which only works if they
+  // all use this one format. A hand-edited file might say "2026-11-20" instead.
+  return (file.samples as SavedSample[]).map((sample) => ({
+    ...sample,
+    capturedAt: new Date(sample.capturedAt).toISOString(),
+    savedAt: new Date(sample.savedAt).toISOString(),
+  }));
 }
 
 // --- Small checks used above ---

@@ -146,6 +146,13 @@ describe('listSamples and deleteSample', () => {
     expect(toOnly.map((sample) => sample.label)).toEqual(['2026-11-01']);
   });
 
+  it('rejects a range with a date that is not real (e.g. an empty date box)', async () => {
+    const promise = listSamples({ from: new Date('') });
+
+    await expect(promise).rejects.toThrow(StorageError);
+    await expect(promise).rejects.toThrow('The date range is not valid.');
+  });
+
   it('returns an empty list when nothing is saved', async () => {
     expect(await listSamples()).toEqual([]);
   });

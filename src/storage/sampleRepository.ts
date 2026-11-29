@@ -67,6 +67,12 @@ export interface DateRange {
 export async function listSamples(range: DateRange = {}): Promise<SavedSample[]> {
   // Dates are stored as ISO text, which sorts in time order, so we can
   // compare them as text. minKey/maxKey mean "no limit" on that side.
+  // A date box left empty gives new Date(''), which is not a real date.
+  const isInvalid = (date?: Date) => date !== undefined && Number.isNaN(date.getTime());
+  if (isInvalid(range.from) || isInvalid(range.to)) {
+    throw new StorageError('The date range is not valid.');
+  }
+
   const lowest = range.from ? range.from.toISOString() : Dexie.minKey;
   const highest = range.to ? range.to.toISOString() : Dexie.maxKey;
 
