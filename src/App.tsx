@@ -4,9 +4,12 @@ import { loadSampleData } from './Visualization/sampleData';
 
 type View = 'sample1' | 'sample2' | 'both';
 
+// Parse the sample files once when the app loads, not on every render.
+const sampleReadings = loadSampleData();
+
 export default function App() {
   const [view, setView] = useState<View>('sample1');
-  const readings = view === 'both' ? loadSampleData() : loadSampleData().filter((r) => r.id === view);
+  const readings = view === 'both' ? sampleReadings : sampleReadings.filter((r) => r.id === view);
 
   return (
     <main
