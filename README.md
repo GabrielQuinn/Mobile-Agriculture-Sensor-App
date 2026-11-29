@@ -8,6 +8,8 @@ A five-person Trent University software engineering capstone project for a priva
 
 This repository currently contains the development foundation and the existing spectrum-chart prototype from the `Visualization` branch. Product workflows, scientific interpretation, image analysis, and browser-local history are intentionally not implemented yet.
 
+The storage layer for browser-local history (`src/storage/`) is in place, but no screen uses it yet. See [Storage](docs/STORAGE.md).
+
 The intended application will remain privacy focused:
 
 - Scientific processing runs locally in the browser.
@@ -158,4 +160,5 @@ Suggested Cloudflare Pages settings:
 
 - [Architecture and boundaries](docs/ARCHITECTURE.md)
 - [Team roles and pull-request workflow](docs/TEAM_WORKFLOW.md)
+- [Storage: saved readings and backups](docs/STORAGE.md)
 - [Scientific dependencies and unresolved requirements](docs/SCIENTIFIC_OPEN_ITEMS.md)
