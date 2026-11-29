@@ -19,4 +19,29 @@ export default defineConfig([
       globals: { ...globals.browser, ...globals.node },
     },
   },
+  {
+    // Only src/storage may talk to the database directly (docs/STORAGE.md).
+    // Everything else uses the functions in src/storage/sampleRepository.ts.
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['src/storage/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'dexie',
+              message: 'Use the functions in src/storage/sampleRepository.ts instead.',
+            },
+          ],
+          patterns: [
+            {
+              group: ['**/storage/database', '**/storage/database.ts'],
+              message: 'Use the functions in src/storage/sampleRepository.ts instead.',
+            },
+          ],
+        },
+      ],
+    },
+  },
 ]);
