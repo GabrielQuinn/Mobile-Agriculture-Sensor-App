@@ -1,0 +1,110 @@
+// Tests for the saved-readings history (src/storage/sampleRepository.ts).
+// Run them with: npm run test
+//
+// These use the real Dexie database on top of "fake-indexeddb", a copy of
+// IndexedDB that lives in memory (loaded in src/test/setup.ts). So the tests
+// check what really ends up in the database, not just that a function was called.
+
+import Dexie from 'dexie';
+import { loadSampleData } from '../Visualization/sampleData';
+import type { NewSample } from '../models/savedSample';
+import { createId } from './createId';
+import { db } from './database';
+import { getSample, saveSample } from './sampleRepository';
+import { StorageError } from './storageErrors';
+
+// Sample 2 starts with OVRFLW values, so it checks that null is kept.
+const [sample1Reading, sample2Reading] = loadSampleData();
+
+// A reading ready to save, with the parts a test doesn't care about filled in.
+function makeNewSample(overrides: Partial<NewSample> = {}): NewSample {
+  return { label: 'Sample 1', fileName: 'sample-1.csv', reading: sample1Reading, ...overrides };
+}
+
+// Start every test with an empty history.
+beforeEach(async () => {
+  await db.samples.clear();
+});
+
+describe('saveSample and getSample', () => {
+  it('saves a reading and reads it back unchanged', async () => {
+    const saved = await saveSample(makeNewSample({ label: 'Sample 2', reading: sample2Reading }));
+
+    expect(await getSample(saved.id)).toEqual(saved);
+    expect(saved.reading.absorbance[0]).toBeNull(); // OVRFLW stays null, never 0
+    expect(saved.reading.id).toBe(saved.id);
+    expect(saved.reading.wavelengths).toEqual(sample2Reading.wavelengths);
+  });
+
+  it('defaults capturedAt and savedAt to now', async () => {
+    const saved = await saveSample(makeNewSample());
+
+    expect(Math.abs(Date.parse(saved.capturedAt) - Date.now())).toBeLessThan(1000);
+    expect(Math.abs(Date.parse(saved.savedAt) - Date.now())).toBeLessThan(1000);
+  });
+
+  it('keeps the sample date and notes the user gave', async () => {
+    const saved = await saveSample(
+      makeNewSample({ capturedAt: new Date('2026-11-20T09:30:00Z'), notes: 'North field' }),
+    );
+
+    expect(saved.capturedAt).toBe('2026-11-20T09:30:00.000Z');
+    expect(saved.notes).toBe('North field');
+  });
+
+  it('gives every saved reading a different id', async () => {
+    const first = await saveSample(makeNewSample());
+    const second = await saveSample(makeNewSample());
+
+    expect(first.id).not.toBe(second.id);
+  });
+
+  it('returns undefined for an unknown id', async () => {
+    expect(await getSample('no-such-id')).toBeUndefined();
+  });
+
+  it('rejects a capturedAt that is not a real date', async () => {
+    const promise = saveSample(makeNewSample({ capturedAt: new Date('nope') }));
+
+    await expect(promise).rejects.toThrow(StorageError);
+    await expect(promise).rejects.toThrow('The sample date is not a valid date.');
+  });
+
+  it('reports a full disk as a StorageError', async () => {
+    vi.spyOn(db.samples, 'add').mockRejectedValue(new Dexie.QuotaExceededError());
+
+    const promise = saveSample(makeNewSample());
+
+    await expect(promise).rejects.toThrow(StorageError);
+    await expect(promise).rejects.toThrow('out of storage space');
+  });
+
+  it('reports a full disk hidden inside an aborted save as a StorageError', async () => {
+    // Real browsers often report a full disk as "the save was aborted",
+    // with the quota error inside it.
+    const quotaError = new DOMException('Quota exceeded', 'QuotaExceededError');
+    vi.spyOn(db.samples, 'add').mockRejectedValue(new Dexie.AbortError('aborted', quotaError));
+
+    await expect(saveSample(makeNewSample())).rejects.toThrow('out of storage space');
+  });
+
+  it('reports blocked storage (e.g. a private window) as a StorageError', async () => {
+    vi.spyOn(db.samples, 'get').mockRejectedValue(new Dexie.MissingAPIError());
+
+    await expect(getSample('any-id')).rejects.toThrow('blocking storage');
+  });
+});
+
+describe('createId', () => {
+  it('falls back to getRandomValues when randomUUID is missing (plain HTTP on a phone)', () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
+
+    const ids = Array.from({ length: 100 }, () => createId());
+
+    expect(new Set(ids).size).toBe(100); // all different
+    ids.forEach((id) =>
+      expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
+    );
+    vi.unstubAllGlobals();
+  });
+});
