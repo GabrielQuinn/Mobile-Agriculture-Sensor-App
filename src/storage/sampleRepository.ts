@@ -13,7 +13,11 @@ import type { NewSample, SavedSample } from '../models/savedSample';
 import { createId } from './createId';
 import { db } from './database';
 import { readHistoryFile, writeHistoryFile } from './historyFile';
-import { HistoryImportError, StorageError, toStorageError } from './storageErrors';
+import { StorageError, toStorageError } from './storageErrors';
+
+// The page can import the error classes from here too, e.g.
+//   import { saveSample, StorageError } from '../storage/sampleRepository';
+export { HistoryImportError, StorageError } from './storageErrors';
 
 // Saves a newly parsed reading to history and returns the saved record,
 // including its new id.
@@ -57,22 +61,37 @@ export async function getSample(id: string): Promise<SavedSample | undefined> {
 
 // A date range for listing or exporting history. Both ends are included.
 // Leave out `from` to start at the oldest reading, or `to` to go up to the newest.
+//
+// Careful: each end is an exact moment, not a whole day. new Date(2026, 10, 20)
+// is midnight at the START of 20 Nov, so readings later that day would be left out.
+// To include the whole last day, pass `to: endOfDay(date)`.
 export interface DateRange {
   from?: Date;
   to?: Date;
 }
 
+// The last moment (23:59:59.999, local time) of the day that `date` falls on.
+// Use it for the end of a range: listSamples({ from, to: endOfDay(to) }).
+export function endOfDay(date: Date): Date {
+  const end = new Date(date); // copy, so the caller's date isn't changed
+  end.setHours(23, 59, 59, 999);
+  return end;
+}
+
 // Returns the saved readings whose sample date (capturedAt) is in the range,
 // newest first. With no range, returns every saved reading.
 export async function listSamples(range: DateRange = {}): Promise<SavedSample[]> {
-  // Dates are stored as ISO text, which sorts in time order, so we can
-  // compare them as text. minKey/maxKey mean "no limit" on that side.
   // A date box left empty gives new Date(''), which is not a real date.
   const isInvalid = (date?: Date) => date !== undefined && Number.isNaN(date.getTime());
   if (isInvalid(range.from) || isInvalid(range.to)) {
     throw new StorageError('The date range is not valid.');
   }
+  if (range.from && range.to && range.from > range.to) {
+    throw new StorageError('The start date is after the end date.');
+  }
 
+  // Dates are stored as ISO text, which sorts in time order, so we can
+  // compare them as text. minKey/maxKey mean "no limit" on that side.
   const lowest = range.from ? range.from.toISOString() : Dexie.minKey;
   const highest = range.to ? range.to.toISOString() : Dexie.maxKey;
 
@@ -124,6 +143,8 @@ export async function importHistory(
   try {
     // A transaction means "all or nothing": if anything fails part-way,
     // the database goes back to how it was before.
+    // Inside it, only await Dexie calls (db.samples...). Awaiting anything else,
+    // like fetch() or a timer, makes the browser end the transaction early.
     return await db.transaction('rw', db.samples, async () => {
       if (mode === 'replace') await db.samples.clear();
 
@@ -145,7 +166,6 @@ export async function importHistory(
       return result;
     });
   } catch (error) {
-    if (error instanceof HistoryImportError) throw error;
     throw toStorageError(error);
   }
 }

@@ -24,10 +24,13 @@ export class HistoryImportError extends Error {
 export function toStorageError(error: unknown): StorageError {
   if (error instanceof StorageError) return error; // already has a good message
 
-  // The device has no room left for more data. Browsers often report this as
-  // "the save was aborted" with the real reason inside (error.inner), so check both.
-  const inner = error instanceof Dexie.DexieError ? error.inner : undefined;
-  if (isQuotaError(error) || isQuotaError(inner)) {
+  // Dexie often wraps the browser's real error: "the save was aborted" with the
+  // reason inside (error.inner), or "some rows failed" with a list (error.failures).
+  // So we look at the error itself AND at what it wraps.
+  const wrapped = wrappedErrors(error);
+
+  // The device has no room left for more data.
+  if ([error, ...wrapped].some(isQuotaError)) {
     return new StorageError(
       'The device is out of storage space. Delete old readings or export a backup.',
     );
@@ -35,17 +38,31 @@ export function toStorageError(error: unknown): StorageError {
 
   // The browser won't let the app use IndexedDB at all
   // (for example some private/incognito windows).
-  if (
-    error instanceof Dexie.MissingAPIError ||
-    error instanceof Dexie.OpenFailedError ||
-    error instanceof Dexie.DatabaseClosedError
-  ) {
+  if ([error, ...wrapped].some(isBlockedStorageError)) {
     return new StorageError(
       'This browser is blocking storage (for example in a private window), so readings cannot be saved.',
     );
   }
 
+  // The database was closed or changed underneath us, usually because a newer
+  // version of the app is open in another tab. Reloading picks up the new version.
+  if (error instanceof Dexie.DatabaseClosedError || error instanceof Dexie.VersionError) {
+    return new StorageError('The app was updated in another tab. Reload the page and try again.');
+  }
+
   return new StorageError('The reading could not be saved or loaded.');
+}
+
+// The errors Dexie keeps inside another error, if any.
+function wrappedErrors(error: unknown): unknown[] {
+  if (error instanceof Dexie.BulkError) return error.failures; // one per failed row
+  if (error instanceof Dexie.DexieError && error.inner) return [error.inner];
+  return [];
+}
+
+// True when the browser refuses to open IndexedDB at all.
+function isBlockedStorageError(error: unknown): boolean {
+  return error instanceof Dexie.MissingAPIError || error instanceof Dexie.OpenFailedError;
 }
 
 // True for the "out of space" error, whether it came from Dexie or straight from the browser.

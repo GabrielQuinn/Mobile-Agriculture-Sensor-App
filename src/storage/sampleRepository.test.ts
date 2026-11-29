@@ -10,7 +10,14 @@ import { loadSampleData } from '../Visualization/sampleData';
 import type { NewSample } from '../models/savedSample';
 import { createId } from './createId';
 import { db } from './database';
-import { deleteSample, getSample, listSamples, saveSample } from './sampleRepository';
+import {
+  deleteSample,
+  endOfDay,
+  getSample,
+  listSamples,
+  saveSample,
+  StorageError as StorageErrorFromRepository,
+} from './sampleRepository';
 import { StorageError } from './storageErrors';
 
 // Sample 2 starts with OVRFLW values, so it checks that null is kept.
@@ -98,14 +105,17 @@ describe('saveSample and getSample', () => {
 describe('createId', () => {
   it('falls back to getRandomValues when randomUUID is missing (plain HTTP on a phone)', () => {
     vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) });
-
-    const ids = Array.from({ length: 100 }, () => createId());
+    let ids: string[];
+    try {
+      ids = Array.from({ length: 100 }, () => createId());
+    } finally {
+      vi.unstubAllGlobals(); // put the real crypto back, even if createId throws
+    }
 
     expect(new Set(ids).size).toBe(100); // all different
     ids.forEach((id) =>
       expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/),
     );
-    vi.unstubAllGlobals();
   });
 });
 
@@ -165,5 +175,61 @@ describe('listSamples and deleteSample', () => {
 
     expect(await getSample(removed.id)).toBeUndefined();
     expect(await listSamples()).toEqual([kept]);
+  });
+});
+
+describe('date range helpers and checks', () => {
+  it('rejects a range whose start is after its end', async () => {
+    const promise = listSamples({
+      from: new Date('2026-11-20T00:00:00Z'),
+      to: new Date('2026-11-10T00:00:00Z'),
+    });
+
+    await expect(promise).rejects.toThrow(StorageError);
+    await expect(promise).rejects.toThrow('The start date is after the end date.');
+  });
+
+  it('endOfDay moves a date to the last moment of that day (local time)', () => {
+    const end = endOfDay(new Date(2026, 10, 20, 9, 30)); // 20 Nov 2026, 9:30 am
+
+    expect(end).toEqual(new Date(2026, 10, 20, 23, 59, 59, 999));
+  });
+
+  it('includes readings from later in the day when `to` is endOfDay', async () => {
+    const evening = await saveSample(makeNewSample({ capturedAt: new Date(2026, 10, 20, 18, 0) }));
+
+    const upToMidnight = await listSamples({ to: new Date(2026, 10, 20) });
+    const wholeDay = await listSamples({ to: endOfDay(new Date(2026, 10, 20)) });
+
+    expect(upToMidnight).toEqual([]); // `to` on its own is an exact moment
+    expect(wholeDay).toEqual([evening]);
+  });
+});
+
+describe('error messages', () => {
+  it('can import the error classes from the repository file', () => {
+    expect(StorageErrorFromRepository).toBe(StorageError);
+  });
+
+  it('asks the user to reload when another tab closed or upgraded the database', async () => {
+    vi.spyOn(db.samples, 'get').mockRejectedValueOnce(new Dexie.DatabaseClosedError());
+    await expect(getSample('any-id')).rejects.toThrow('Reload the page');
+
+    vi.spyOn(db.samples, 'get').mockRejectedValueOnce(new Dexie.VersionError());
+    await expect(getSample('any-id')).rejects.toThrow('Reload the page');
+  });
+
+  it('still reports blocked storage when it arrives as a closed database', async () => {
+    const closed = new Dexie.DatabaseClosedError('closed', new Dexie.MissingAPIError());
+    vi.spyOn(db.samples, 'get').mockRejectedValue(closed);
+
+    await expect(getSample('any-id')).rejects.toThrow('blocking storage');
+  });
+
+  it('finds a full disk inside a failed bulk save', async () => {
+    const quotaError = new DOMException('Quota exceeded', 'QuotaExceededError');
+    vi.spyOn(db.samples, 'add').mockRejectedValue(new Dexie.BulkError('failed', { 0: quotaError }));
+
+    await expect(saveSample(makeNewSample())).rejects.toThrow('out of storage space');
   });
 });
