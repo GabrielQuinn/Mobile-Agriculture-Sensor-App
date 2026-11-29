@@ -12,7 +12,8 @@ import Dexie from 'dexie';
 import type { NewSample, SavedSample } from '../models/savedSample';
 import { createId } from './createId';
 import { db } from './database';
-import { StorageError, toStorageError } from './storageErrors';
+import { readHistoryFile, writeHistoryFile } from './historyFile';
+import { HistoryImportError, StorageError, toStorageError } from './storageErrors';
 
 // Saves a newly parsed reading to history and returns the saved record,
 // including its new id.
@@ -85,6 +86,60 @@ export async function deleteSample(id: string): Promise<void> {
   try {
     await db.samples.delete(id);
   } catch (error) {
+    throw toStorageError(error);
+  }
+}
+
+// --- Backup (see historyFile.ts for the file format) ---
+
+// Returns the text of a JSON backup of the readings in the range (all by default).
+// The page can offer it to the user as a download, e.g. "history-2026-11-29.json".
+export async function exportHistory(range: DateRange = {}): Promise<string> {
+  return writeHistoryFile(await listSamples(range));
+}
+
+// The result of an import, so the page can tell the user what happened.
+export interface ImportResult {
+  imported: number; // readings added to history
+  skipped: number; // readings left out because they were already saved
+}
+
+// Imports a JSON backup made by exportHistory.
+//   'merge'   = keep current history and add the readings that aren't saved yet
+//   'replace' = delete current history first, then add everything in the file
+// The whole file is checked first: a bad file throws a HistoryImportError and
+// changes nothing.
+export async function importHistory(
+  jsonText: string,
+  mode: 'merge' | 'replace',
+): Promise<ImportResult> {
+  const samples = readHistoryFile(jsonText); // throws if the file is bad
+
+  try {
+    // A transaction means "all or nothing": if anything fails part-way,
+    // the database goes back to how it was before.
+    return await db.transaction('rw', db.samples, async () => {
+      if (mode === 'replace') await db.samples.clear();
+
+      const savedIds = new Set(await db.samples.toCollection().primaryKeys());
+      const result: ImportResult = { imported: 0, skipped: 0 };
+      const toAdd: SavedSample[] = [];
+
+      samples.forEach((sample) => {
+        if (savedIds.has(sample.id)) {
+          result.skipped += 1; // already saved (or listed twice in the file)
+        } else {
+          savedIds.add(sample.id);
+          toAdd.push(sample);
+          result.imported += 1;
+        }
+      });
+
+      await db.samples.bulkAdd(toAdd);
+      return result;
+    });
+  } catch (error) {
+    if (error instanceof HistoryImportError) throw error;
     throw toStorageError(error);
   }
 }
