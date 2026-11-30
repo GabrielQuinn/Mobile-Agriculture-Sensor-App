@@ -5,9 +5,10 @@
 //
 // Besides the lines, the chart also shows:
 //  - grey shaded bands where the instrument went off scale (OVRFLW / null values)
-//  - a large circle on the highest valid value of each reading
+//  - a large circle on the peak (reading.peak if given, otherwise the highest valid value)
+//  - a Full screen / Exit full screen button (where the browser supports it)
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import type { SpectrumReading } from '../types/spectrum';
 
@@ -58,6 +59,26 @@ interface Props {
 
 export default function SpectrumChart({ readings, height = 460 }: Props) {
   const chartDiv = useRef<HTMLDivElement>(null); // the <div> Plotly draws into
+
+  const wrapperDiv = useRef<HTMLDivElement>(null); // button + chart; this is what goes full screen
+  const [isFullScreen, setIsFullScreen] = useState(false); // true while the wrapper fills the screen
+
+  // Keep isFullScreen correct however full screen ends: our button, Esc,
+  // or the phone's back gesture. The browser fires "fullscreenchange" each time.
+  useEffect(() => {
+    const onFullScreenChange = () =>
+      setIsFullScreen(document.fullscreenElement === wrapperDiv.current);
+    document.addEventListener('fullscreenchange', onFullScreenChange);
+    return () => document.removeEventListener('fullscreenchange', onFullScreenChange);
+  }, []);
+
+  // One button does both: enter full screen, or leave it if already in it.
+  // (Before, only the chart went full screen, so the button disappeared and
+  // there was no way back on a phone without an Esc key.)
+  function toggleFullScreen() {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else wrapperDiv.current?.requestFullscreen();
+  }
 
   // Runs after the div is on the page, and again whenever `readings` changes.
   useEffect(() => {
@@ -157,17 +178,26 @@ export default function SpectrumChart({ readings, height = 460 }: Props) {
   }, [readings]);
 
   return (
-    <div>
-      {/* Neel's full-screen button: makes just this graph fill the screen. Press Esc to exit.
-          Hidden where the browser can't do it (e.g. iPhone Safari). */}
+    // The wrapper goes full screen (not just the chart), so the button stays visible.
+    // White background: otherwise the browser shows black around it in full screen.
+    <div ref={wrapperDiv} style={{ background: 'white' }}>
+      {/* Neel's full-screen button: makes just this graph fill the screen.
+          Press it again (or Esc) to exit. Hidden where the browser can't do it
+          (e.g. iPhone Safari). */}
       {document.fullscreenEnabled && (
-        <button type="button" onClick={() => chartDiv.current?.requestFullscreen()}>
-          Full screen
+        <button type="button" onClick={toggleFullScreen}>
+          {isFullScreen ? 'Exit full screen' : 'Full screen'}
         </button>
       )}
       <div
         ref={chartDiv}
-        style={{ width: '100%', height, background: 'white' }}
+        // In full screen, fill the screen minus room for the button.
+        // Plotly redraws at the new size by itself (responsive: true above).
+        style={{
+          width: '100%',
+          height: isFullScreen ? 'calc(100vh - 48px)' : height,
+          background: 'white',
+        }}
         role="img"
         aria-label="Absorbance versus wavelength chart"
       />
