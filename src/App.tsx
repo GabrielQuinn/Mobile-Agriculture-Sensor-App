@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import SpectrumChart from './Visualization/spectrumChart';
 import { sampleReadings } from './Visualization/sampleData';
@@ -13,10 +12,7 @@ export default function App() {
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
 
-  const readings =
-    view === 'both'
-      ? sampleReadings
-      : sampleReadings.filter((r) => r.id === view);
+  const readings = view === 'both' ? sampleReadings : sampleReadings.filter((r) => r.id === view);
 
   return (
     <div className="app-layout">
@@ -55,10 +51,7 @@ export default function App() {
 
           <p className="nav-heading support-heading">SUPPORT</p>
 
-          <button
-            className="nav-item"
-            onClick={() => alert('Help and support coming soon.')}
-          >
+          <button className="nav-item" onClick={() => alert('Help and support coming soon.')}>
             <span>?</span> Help & Support
           </button>
         </nav>
@@ -91,11 +84,9 @@ export default function App() {
         </header>
 
         <div className="page-content">
-
           {/* DASHBOARD */}
           {page === 'dashboard' && (
             <div className="dashboard">
-
               <section className="dashboard-heading">
                 <div>
                   <p className="dashboard-eyebrow">FIELD INTELLIGENCE</p>
@@ -103,10 +94,7 @@ export default function App() {
                   <p>Your latest soil results and field insights.</p>
                 </div>
 
-                <button
-                  className="dashboard-new-button"
-                  onClick={() => setPage('analysis')}
-                >
+                <button className="dashboard-new-button" onClick={() => setPage('analysis')}>
                   + New analysis
                 </button>
               </section>
@@ -127,18 +115,15 @@ export default function App() {
                     <span className="pass-label">PASS</span>
                     <h2>Meets requirement</h2>
                     <p>
-                      Your last reading matches the lab baseline.
-                      The absorbance spectrum is ready to explore.
+                      Your last reading matches the lab baseline. The absorbance spectrum is ready
+                      to explore.
                     </p>
                   </div>
                 </div>
 
                 <div className="result-footer">
                   <span>Sample laboratory readings · Demonstration</span>
-                  <button
-                    className="result-link"
-                    onClick={() => setPage('results')}
-                  >
+                  <button className="result-link" onClick={() => setPage('results')}>
                     View detailed analysis →
                   </button>
                 </div>
@@ -194,34 +179,34 @@ export default function App() {
                 </div>
 
                 <div className="spectrum-controls">
-  <div className="spectrum-legend">
-    <span>
-      <i className="legend-dot sample-dot"></i>
-      Laboratory sample
-    </span>
-    <span>
-      <i className="legend-dot baseline-dot"></i>
-      Second sample
-    </span>
-  </div>
+                  <div className="spectrum-legend">
+                    <span>
+                      <i className="legend-dot sample-dot"></i>
+                      Laboratory sample
+                    </span>
+                    <span>
+                      <i className="legend-dot baseline-dot"></i>
+                      Second sample
+                    </span>
+                  </div>
 
-  <select
-    className="graph-select"
-    value={view}
-    onChange={(e) => setView(e.target.value as View)}
-  >
-    <option value="both">Compare Samples</option>
-    <option value="sample1">Sample 1 Only</option>
-    <option value="sample2">Sample 2 Only</option>
-  </select>
-</div>
+                  <select
+                    className="graph-select"
+                    value={view}
+                    onChange={(e) => setView(e.target.value as View)}
+                  >
+                    <option value="both">Compare Samples</option>
+                    <option value="sample1">Sample 1 Only</option>
+                    <option value="sample2">Sample 2 Only</option>
+                  </select>
+                </div>
                 <div className="dashboard-chart">
                   <SpectrumChart readings={readings} height={320} />
                 </div>
 
                 <div className="chart-caption">
-                  Absorbance by wavelength for the available laboratory
-                  samples. Off-scale readings are displayed as gaps.
+                  Absorbance by wavelength for the available laboratory samples. Off-scale readings
+                  are displayed as gaps.
                 </div>
 
                 <div className="spectrum-stats">
@@ -239,10 +224,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <button
-                  className="panel-link"
-                  onClick={() => setPage('results')}
-                >
+                <button className="panel-link" onClick={() => setPage('results')}>
                   Open detailed spectrum analysis →
                 </button>
               </section>
@@ -274,13 +256,7 @@ export default function App() {
                       aria-label="Illustrative upward soil health trend"
                     >
                       <defs>
-                        <linearGradient
-                          id="trendFill"
-                          x1="0"
-                          y1="0"
-                          x2="0"
-                          y2="1"
-                        >
+                        <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="0%" stopColor="#70b879" stopOpacity="0.3" />
                           <stop offset="100%" stopColor="#70b879" stopOpacity="0.02" />
                         </linearGradient>
@@ -346,10 +322,7 @@ export default function App() {
                     <p>Open a reading to see its full result.</p>
                   </div>
 
-                  <button
-                    className="panel-link"
-                    onClick={() => setPage('history')}
-                  >
+                  <button className="panel-link" onClick={() => setPage('history')}>
                     View history →
                   </button>
                 </div>
@@ -391,14 +364,10 @@ export default function App() {
               <section className="page-intro">
                 <p className="eyebrow">NEW PROJECT</p>
                 <h1>Start a New Analysis</h1>
-                <p>
-                  Upload your sensor readings and paper-strip image to
-                  prepare a soil analysis.
-                </p>
+                <p>Upload your sensor readings and paper-strip image to prepare a soil analysis.</p>
               </section>
 
               <section className="upload-grid">
-
                 {/* SENSOR CSV CARD */}
                 <div className="upload-card">
                   <div className="upload-card-heading">
@@ -407,40 +376,27 @@ export default function App() {
                   </div>
 
                   <h2>Sensor Data</h2>
-                  <p>
-                    Upload your CSV file containing wavelength and
-                    absorbance readings.
-                  </p>
+                  <p>Upload your CSV file containing wavelength and absorbance readings.</p>
 
                   <input
                     id="csv-upload"
                     className="hidden-file-input"
                     type="file"
                     accept=".csv"
-                    onChange={(e) =>
-                      setCsvFile(e.target.files?.[0] ?? null)
-                    }
+                    onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
                   />
 
-                  <label
-                    htmlFor="csv-upload"
-                    className="upload-dropzone csv-dropzone"
-                  >
+                  <label htmlFor="csv-upload" className="upload-dropzone csv-dropzone">
                     <span className="upload-symbol">↑</span>
                     <strong>Drop your CSV here</strong>
                     <span>or click to browse · CSV files</span>
                   </label>
 
-                  <label
-                    htmlFor="csv-upload"
-                    className="upload-button csv-button"
-                  >
+                  <label htmlFor="csv-upload" className="upload-button csv-button">
                     Choose CSV file
                   </label>
 
-                  {csvFile && (
-                    <p className="file-selected">✓ {csvFile.name}</p>
-                  )}
+                  {csvFile && <p className="file-selected">✓ {csvFile.name}</p>}
                 </div>
 
                 {/* PAPER STRIP IMAGE CARD */}
@@ -451,24 +407,17 @@ export default function App() {
                   </div>
 
                   <h2>Paper Strip Image</h2>
-                  <p>
-                    Upload a photograph of your soil testing paper strip.
-                  </p>
+                  <p>Upload a photograph of your soil testing paper strip.</p>
 
                   <input
                     id="image-upload"
                     className="hidden-file-input"
                     type="file"
                     accept="image/png,image/jpeg"
-                    onChange={(e) =>
-                      setImageFile(e.target.files?.[0] ?? null)
-                    }
+                    onChange={(e) => setImageFile(e.target.files?.[0] ?? null)}
                   />
 
-                  <label
-                    htmlFor="image-upload"
-                    className="upload-dropzone image-dropzone"
-                  >
+                  <label htmlFor="image-upload" className="upload-dropzone image-dropzone">
                     <strong>Paper test strip preview</strong>
 
                     <div className="test-strip">
@@ -484,16 +433,11 @@ export default function App() {
                     </span>
                   </label>
 
-                  <label
-                    htmlFor="image-upload"
-                    className="upload-button image-button"
-                  >
+                  <label htmlFor="image-upload" className="upload-button image-button">
                     Choose image
                   </label>
 
-                  {imageFile && (
-                    <p className="file-selected">✓ {imageFile.name}</p>
-                  )}
+                  {imageFile && <p className="file-selected">✓ {imageFile.name}</p>}
                 </div>
               </section>
 
@@ -518,8 +462,8 @@ export default function App() {
               </div>
 
               <p className="prototype-note">
-                File selection is currently a UI demonstration. Actual
-                sensor processing and image analysis will be connected later.
+                File selection is currently a UI demonstration. Actual sensor processing and image
+                analysis will be connected later.
               </p>
             </>
           )}
@@ -571,16 +515,10 @@ export default function App() {
               </section>
 
               <div className="form-actions">
-                <button
-                  className="secondary-button"
-                  onClick={() => setPage('dashboard')}
-                >
+                <button className="secondary-button" onClick={() => setPage('dashboard')}>
                   Back to Dashboard
                 </button>
-                <button
-                  className="primary-button"
-                  onClick={() => setPage('analysis')}
-                >
+                <button className="primary-button" onClick={() => setPage('analysis')}>
                   New Analysis
                 </button>
               </div>
@@ -624,7 +562,6 @@ export default function App() {
               </section>
             </>
           )}
-
         </div>
       </main>
     </div>
