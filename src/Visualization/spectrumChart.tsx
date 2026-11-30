@@ -1,101 +1,130 @@
+// Draws one or more spectrum readings as lines on a Plotly graph.
+// One reading = a single graph. Two or more readings = a comparison on the same graph.
+//
+// Usage: <SpectrumChart readings={[sample1, sample2]} />
+//
+// Besides the lines, the chart also shows:
+//  - grey shaded bands where the instrument went off scale (OVRFLW / null values)
+//  - a large circle on the highest valid value of each reading
+
 import { useEffect, useRef } from 'react';
 import Plotly from 'plotly.js-basic-dist-min';
 import type { SpectrumReading } from '../types/spectrum';
 
-const COLORS = ['#1f6fb2', '#c4561a', '#2f855a', '#7b3fa0'];
+// Line colours, used in order: first reading blue, second orange, and so on.
+const LINE_COLORS = ['#1f6fb2', '#c4561a', '#2f855a', '#7b3fa0'];
 
-// Wavelength ranges where absorbance is null (instrument went off scale).
-function offScaleRanges(r: SpectrumReading): [number, number][] {
-  const out: [number, number][] = [];
-  let start: number | null = null;
-  r.wavelengths.forEach((w, i) => {
-    if (r.absorbance[i] === null) {
-      if (start === null) start = w;
-    } else if (start !== null) {
-      out.push([start, r.wavelengths[i - 1]]);
-      start = null;
+// Finds the stretches of wavelengths where absorbance is null (instrument went off scale).
+// Returns [firstWavelength, lastWavelength] for each stretch, e.g. [[230, 310]].
+function findOffScaleRanges(reading: SpectrumReading): [number, number][] {
+  const ranges: [number, number][] = [];
+  let rangeStart: number | null = null; // wavelength where the current off-scale stretch began
+
+  reading.wavelengths.forEach((wavelength, index) => {
+    const isOffScale = reading.absorbance[index] === null;
+    if (isOffScale) {
+      if (rangeStart === null) rangeStart = wavelength; // a new stretch begins
+    } else if (rangeStart !== null) {
+      ranges.push([rangeStart, reading.wavelengths[index - 1]]); // the stretch just ended
+      rangeStart = null;
     }
   });
-  if (start !== null) out.push([start, r.wavelengths[r.wavelengths.length - 1]]);
-  return out;
+
+  // The file ended while still off scale.
+  if (rangeStart !== null) {
+    ranges.push([rangeStart, reading.wavelengths[reading.wavelengths.length - 1]]);
+  }
+  return ranges;
 }
 
 // Largest valid value. Display convenience only: replace with reading.peak from processing.
-function highestValid(r: SpectrumReading) {
-  let best: { wavelength: number; absorbance: number } | null = null;
-  r.wavelengths.forEach((w, i) => {
-    const a = r.absorbance[i];
-    if (a !== null && (best === null || a > best.absorbance))
-      best = { wavelength: w, absorbance: a };
+function findHighestValidPoint(reading: SpectrumReading) {
+  let highest: { wavelength: number; absorbance: number } | null = null;
+
+  reading.wavelengths.forEach((wavelength, index) => {
+    const value = reading.absorbance[index];
+    if (value !== null && (highest === null || value > highest.absorbance)) {
+      highest = { wavelength, absorbance: value };
+    }
   });
-  return best;
+  return highest;
 }
 
+// What you must pass in.
 interface Props {
-  readings: SpectrumReading[];
-  height?: number;
+  readings: SpectrumReading[]; // one line per reading
+  height?: number; // chart height in pixels
 }
 
 export default function SpectrumChart({ readings, height = 460 }: Props) {
-  const ref = useRef<HTMLDivElement>(null);
+  const chartDiv = useRef<HTMLDivElement>(null); // the <div> Plotly draws into
 
+  // Runs after the div is on the page, and again whenever `readings` changes.
   useEffect(() => {
-    const el = ref.current;
-    if (!el || readings.length === 0) return;
+    const chartElement = chartDiv.current;
+    if (!chartElement || readings.length === 0) return;
 
-    const step = readings[0].wavelengths[1] - readings[0].wavelengths[0];
-    const traces: Partial<Plotly.PlotData>[] = [];
-    const shapes: Partial<Plotly.Shape>[] = [];
-    const annotations: Partial<Plotly.Annotations>[] = [];
+    // Distance between two wavelengths (10 nm in the lab files).
+    // Used to make the off-scale bands cover the full width of their points.
+    const wavelengthStep = readings[0].wavelengths[1] - readings[0].wavelengths[0];
 
-    readings.forEach((r, idx) => {
-      const color = COLORS[idx % COLORS.length];
-      traces.push({
-        x: r.wavelengths,
-        y: r.absorbance,
+    const lines: Partial<Plotly.PlotData>[] = []; // what Plotly calls "traces"
+    const offScaleBands: Partial<Plotly.Shape>[] = []; // grey shaded rectangles
+    const offScaleLabels: Partial<Plotly.Annotations>[] = []; // "Off scale" text
+
+    readings.forEach((reading, readingIndex) => {
+      const color = LINE_COLORS[readingIndex % LINE_COLORS.length];
+
+      // One line per reading.
+      lines.push({
+        x: reading.wavelengths,
+        y: reading.absorbance,
         type: 'scatter',
         mode: 'lines+markers',
-        name: r.label,
-        connectgaps: false, // keeps the gap where data is null
+        name: reading.label, // legend text
+        connectgaps: false, // break the line where the value is null (OVRFLW)
         line: { color, width: 2.5 },
         marker: { size: 5, color },
-        hovertemplate: `%{x} nm<br>Absorbance %{y:.3f}<extra>${r.label}</extra>`,
+        hovertemplate: `%{x} nm<br>Absorbance %{y:.3f}<extra>${reading.label}</extra>`,
       });
 
-      const p = r.peak ?? highestValid(r);
-      if (p) {
-        traces.push({
-          x: [p.wavelength],
-          y: [p.absorbance],
+      // Highlight the peak: the lab's value if processing supplied one, otherwise the highest point.
+      const peak = reading.peak ?? findHighestValidPoint(reading);
+      if (peak) {
+        lines.push({
+          x: [peak.wavelength],
+          y: [peak.absorbance],
           type: 'scatter',
           mode: 'markers',
           showlegend: false,
           marker: { size: 13, color: '#ffffff', line: { color, width: 3 } },
-          hovertemplate: `${r.peak ? 'Peak' : 'Highest valid value'}<br>%{x} nm, %{y:.3f}<extra>${r.label}</extra>`,
+          hovertemplate: `${reading.peak ? 'Peak' : 'Highest valid value'}<br>%{x} nm, %{y:.3f}<extra>${reading.label}</extra>`,
         });
       }
 
-      offScaleRanges(r).forEach(([a, b]) => {
-        shapes.push({
+      // Shade each off-scale stretch and label it.
+      findOffScaleRanges(reading).forEach(([rangeStart, rangeEnd]) => {
+        offScaleBands.push({
           type: 'rect',
           xref: 'x',
-          yref: 'paper',
-          x0: a - step / 2,
-          x1: b + step / 2,
+          yref: 'paper', // y from 0 to 1 = full height of the chart
+          x0: rangeStart - wavelengthStep / 2,
+          x1: rangeEnd + wavelengthStep / 2,
           y0: 0,
           y1: 1,
           fillcolor: 'rgba(85,102,111,0.13)',
           line: { width: 0 },
-          layer: 'below',
+          layer: 'below', // draw behind the lines
         });
-        annotations.push({
-          x: (a + b) / 2,
+        offScaleLabels.push({
+          x: (rangeStart + rangeEnd) / 2, // centred in the band
           xref: 'x',
           y: 0.97,
           yref: 'paper',
           showarrow: false,
           yanchor: 'top',
-          text: readings.length > 1 ? `Off scale<br>(${r.label})` : 'Off scale',
+          // When comparing, say which reading the band belongs to.
+          text: readings.length > 1 ? `Off scale<br>(${reading.label})` : 'Off scale',
           font: { size: 12, color: '#55666f' },
         });
       });
@@ -108,29 +137,40 @@ export default function SpectrumChart({ readings, height = 460 }: Props) {
       font: { family: 'Segoe UI, system-ui, sans-serif', color: '#14232b', size: 14 },
       xaxis: { title: { text: 'Wavelength (nm)' }, gridcolor: '#e6ecef', zeroline: false },
       yaxis: { title: { text: 'Absorbance' }, gridcolor: '#e6ecef', rangemode: 'tozero' },
-      legend: { orientation: 'h', y: -0.2 },
+      legend: { orientation: 'h', y: -0.2 }, // legend under the chart
       hovermode: 'closest',
-      shapes,
-      annotations,
+      shapes: offScaleBands,
+      annotations: offScaleLabels,
     };
 
-    Plotly.react(el, traces as Plotly.Data[], layout, {
-      responsive: true,
+    // Draw the chart, or update it if it is already drawn.
+    Plotly.react(chartElement, lines as Plotly.Data[], layout, {
+      responsive: true, // resize with the window
       displaylogo: false,
       modeBarButtonsToRemove: ['lasso2d', 'select2d'],
     });
 
+    // Remove the old chart when the component unmounts or the data changes.
     return () => {
-      Plotly.purge(el);
-    }; // clean up when the component unmounts or data changes
+      Plotly.purge(chartElement);
+    };
   }, [readings]);
 
   return (
-    <div
-      ref={ref}
-      style={{ width: '100%', height }}
-      role="img"
-      aria-label="Absorbance versus wavelength chart"
-    />
+    <div>
+      {/* Neel's full-screen button: makes just this graph fill the screen. Press Esc to exit.
+          Hidden where the browser can't do it (e.g. iPhone Safari). */}
+      {document.fullscreenEnabled && (
+        <button type="button" onClick={() => chartDiv.current?.requestFullscreen()}>
+          Full screen
+        </button>
+      )}
+      <div
+        ref={chartDiv}
+        style={{ width: '100%', height, background: 'white' }}
+        role="img"
+        aria-label="Absorbance versus wavelength chart"
+      />
+    </div>
   );
 }
