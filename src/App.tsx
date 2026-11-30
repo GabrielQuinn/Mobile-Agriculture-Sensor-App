@@ -149,14 +149,16 @@ export default function App() {
                 </div>
 
                 <div className="result-content">
-                  <div className="smiley-circle">☺</div>
+                  <div className="smiley-circle">…</div>
 
+                  {/* No pass/fail yet: the lab hasn't given us its reference values,
+                      and the app must not invent a result (docs/SCIENTIFIC_OPEN_ITEMS.md). */}
                   <div className="result-message">
-                    <span className="pass-label">PASS</span>
-                    <h2>Meets requirement</h2>
+                    <span className="pass-label">AWAITING LAB VALUES</span>
+                    <h2>Result coming soon</h2>
                     <p>
-                      Your last reading matches the lab baseline. The absorbance spectrum is ready
-                      to explore.
+                      A soil result will appear here once the lab confirms how readings are
+                      interpreted. The absorbance spectrum is ready to explore.
                     </p>
                   </div>
                 </div>
@@ -273,27 +275,19 @@ export default function App() {
                 <div className="panel-heading">
                   <div>
                     <p className="dashboard-eyebrow">SOIL TREND INSIGHTS</p>
-                    <h2>Improving over time</h2>
-                    <p>Example soil health trend visualization.</p>
+                    <h2>Trends over time</h2>
+                    <p>Comparisons of your saved readings over 1–3 weeks will appear here.</p>
                   </div>
                   <span className="demo-label">ILLUSTRATIVE</span>
                 </div>
 
                 <div className="trend-chart-area">
-                  <div className="trend-y-labels">
-                    <span>100</span>
-                    <span>75</span>
-                    <span>50</span>
-                    <span>25</span>
-                    <span>0</span>
-                  </div>
-
                   <div className="trend-chart">
                     <svg
                       viewBox="0 0 600 190"
                       preserveAspectRatio="none"
                       role="img"
-                      aria-label="Illustrative upward soil health trend"
+                      aria-label="Example trend chart (illustration only)"
                     >
                       <defs>
                         <linearGradient id="trendFill" x1="0" y1="0" x2="0" y2="1">
@@ -337,21 +331,6 @@ export default function App() {
                     </div>
                   </div>
                 </div>
-
-                <div className="trend-summary">
-                  <div>
-                    <span>Period change</span>
-                    <strong className="trend-positive">+9 pts</strong>
-                  </div>
-                  <div>
-                    <span>Average score</span>
-                    <strong>76 / 100</strong>
-                  </div>
-                  <div>
-                    <span>Pattern</span>
-                    <strong>Illustrative trend</strong>
-                  </div>
-                </div>
               </section>
 
               <section className="dashboard-panel records-panel">
@@ -376,11 +355,11 @@ export default function App() {
                     <span></span>
                   </div>
 
-                  {sampleReadings.map((reading, index) => (
+                  {sampleReadings.map((reading) => (
                     <div className="records-table-row" key={reading.id}>
                       <strong>{reading.label}</strong>
                       <span className="record-type">CSV</span>
-                      <span>{index === 0 ? 'North field' : 'South field'}</span>
+                      <span>—</span>
                       <span className="record-demo-status">Demo</span>
                       <button
                         className="record-view-button"

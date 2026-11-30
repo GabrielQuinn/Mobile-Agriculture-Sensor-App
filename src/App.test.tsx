@@ -38,6 +38,15 @@ describe('App', () => {
     expect(screen.getAllByText('Sample 2').length).toBeGreaterThan(0);
   });
 
+  it('does not show a pass/fail result or score before the lab gives us its rules', () => {
+    render(<App />);
+
+    expect(screen.queryByText('PASS')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Meets requirement/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/matches the lab baseline/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/\/ 100/)).not.toBeInTheDocument();
+  });
+
   it('uploading a valid CSV unlocks Continue, without needing a strip photo', async () => {
     render(<App />);
     await openNewAnalysis();
