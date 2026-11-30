@@ -1545,3 +1545,149 @@ button {
   color: #b3261e;
   font-size: 12px;
 }
+
+/* ---------------------------------------------------------------
+   Result faces: the happy / sad face on the result page and on the
+   dashboard's Latest Result card. Green = good, red = bad,
+   grey = no result.
+   --------------------------------------------------------------- */
+
+.result-face {
+  flex-shrink: 0;
+}
+
+.result-face circle:first-child {
+  fill: #d9f0d8;
+  stroke: #368348;
+  stroke-width: 3;
+}
+
+.result-face-eye {
+  fill: #368348;
+}
+
+.result-face-mouth {
+  fill: none;
+  stroke: #368348;
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.result-face-bad circle:first-child {
+  fill: #f8dedb;
+  stroke: #b8473a;
+}
+
+.result-face-bad .result-face-eye {
+  fill: #b8473a;
+}
+
+.result-face-bad .result-face-mouth {
+  stroke: #b8473a;
+}
+
+.result-face-no-data circle:first-child {
+  fill: #edf0ec;
+  stroke: #8a948a;
+}
+
+.result-face-no-data .result-face-eye {
+  fill: #8a948a;
+}
+
+.result-face-no-data .result-face-mouth {
+  stroke: #8a948a;
+}
+
+/* Dashboard card: red text for a bad result, grey for no result */
+.result-bad h2 {
+  color: #9c3b30;
+}
+
+.result-bad .pass-label {
+  background: #f8dedb;
+  color: #9c3b30;
+}
+
+.result-no-data h2 {
+  color: #5f6b5f;
+}
+
+.result-no-data .pass-label {
+  background: #edf0ec;
+  color: #5f6b5f;
+}
+
+/* The result page: one big centred card */
+.summary-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 560px;
+  margin: 10px auto 20px;
+  padding: 36px 28px 26px;
+  text-align: center;
+  background: linear-gradient(160deg, #f0f8ed, #ffffff);
+  border: 1px solid #dcebd9;
+  border-radius: 18px;
+  box-shadow: 0 4px 15px rgba(42, 80, 46, 0.06);
+}
+
+.summary-card h2 {
+  margin: 0;
+  color: #347747;
+  font-size: 28px;
+}
+
+.summary-label {
+  margin-top: 8px;
+  padding: 5px 12px;
+  border-radius: 20px;
+  background: #dff1dc;
+  color: #398049;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.summary-detail {
+  margin: 0 0 8px;
+  color: #4f5d50;
+  font-size: 15px;
+}
+
+.summary-note {
+  margin: 6px 0 0;
+  color: #899489;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.summary-bad {
+  background: linear-gradient(160deg, #fbeeec, #ffffff);
+  border-color: #f0d3cf;
+}
+
+.summary-bad h2 {
+  color: #9c3b30;
+}
+
+.summary-bad .summary-label {
+  background: #f8dedb;
+  color: #9c3b30;
+}
+
+.summary-no-data {
+  background: #fafbf9;
+  border-color: #e2e7e1;
+}
+
+.summary-no-data h2 {
+  color: #5f6b5f;
+}
+
+.summary-no-data .summary-label {
+  background: #edf0ec;
+  color: #5f6b5f;
+}

@@ -14,6 +14,7 @@ export default function Topbar({ page }: Props) {
         <strong>
           {page === 'dashboard' && 'Dashboard'}
           {page === 'analysis' && 'New Analysis'}
+          {page === 'summary' && 'Soil Result'}
           {page === 'results' && 'Analysis Results'}
           {page === 'history' && 'History'}
         </strong>

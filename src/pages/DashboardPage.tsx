@@ -1,9 +1,12 @@
 // Dashboard: the first screen. Latest result card, quick links, the absorbance
 // chart for the lab samples, the trend panel and the recent analyses table.
 
+import ResultFace from '../components/ResultFace';
+import type { LatestResult } from '../models/latestResult';
 import SpectrumChart from '../Visualization/spectrumChart';
 import type { SpectrumReading } from '../types/spectrum';
 import type { Page, View } from './navigation';
+import { describeResult, PROVISIONAL_NOTE } from './resultWording';
 
 interface Props {
   view: View; // which lab sample(s) the chart shows
@@ -13,6 +16,7 @@ interface Props {
   wavelengthRange: string; // e.g. "230–900 nm"
   setPage: (page: Page) => void; // switch to another screen
   showSamples: (sampleId: View) => void; // open the results screen with lab samples
+  latest: LatestResult | null; // the last analysis, shown in the Latest Result card
 }
 
 export default function DashboardPage({
@@ -23,7 +27,10 @@ export default function DashboardPage({
   wavelengthRange,
   setPage,
   showSamples,
+  latest,
 }: Props) {
+  const latestWording = latest ? describeResult(latest.result) : null; // its face's words
+
   return (
     <div className="dashboard">
       <section className="dashboard-heading">
@@ -44,30 +51,52 @@ export default function DashboardPage({
             <span className="card-eyebrow">LATEST RESULT</span>
             <h2>Your latest soil reading</h2>
           </div>
-          <span className="demo-label">DEMO DATA</span>
+          {!latest && <span className="demo-label">NO ANALYSIS YET</span>}
         </div>
 
-        <div className="result-content">
-          <div className="smiley-circle">…</div>
+        {latest && latestWording ? (
+          // The last file the user analysed: the same face and words as its result page.
+          <>
+            <div className="result-content">
+              <ResultFace score={latest.result.score} />
+              <div className={`result-message result-${latest.result.score.replace(' ', '-')}`}>
+                <span className="pass-label">{latestWording.label}</span>
+                <h2>{latestWording.headline}</h2>
+                <p>
+                  {latestWording.detail} {PROVISIONAL_NOTE}
+                </p>
+              </div>
+            </div>
 
-          {/* No pass/fail yet: the lab hasn't given us its reference values,
-              and the app must not invent a result (docs/SCIENTIFIC_OPEN_ITEMS.md). */}
-          <div className="result-message">
-            <span className="pass-label">AWAITING LAB VALUES</span>
-            <h2>Result coming soon</h2>
-            <p>
-              A soil result will appear here once the lab confirms how readings are interpreted. The
-              absorbance spectrum is ready to explore.
-            </p>
-          </div>
-        </div>
+            <div className="result-footer">
+              <span>{latest.fileName}</span>
+              <button className="result-link" onClick={() => setPage('summary')}>
+                View result →
+              </button>
+            </div>
+          </>
+        ) : (
+          // Nothing analysed yet: point the user at the upload.
+          <>
+            <div className="result-content">
+              <div className="smiley-circle">…</div>
+              <div className="result-message">
+                <h2>No result yet</h2>
+                <p>
+                  Upload a sensor CSV to get your first soil result. Meanwhile, the lab's sample
+                  spectrum is ready to explore below.
+                </p>
+              </div>
+            </div>
 
-        <div className="result-footer">
-          <span>Sample laboratory readings · Demonstration</span>
-          <button className="result-link" onClick={() => showSamples(view)}>
-            View detailed analysis →
-          </button>
-        </div>
+            <div className="result-footer">
+              <span>Sample laboratory readings · Demonstration</span>
+              <button className="result-link" onClick={() => setPage('analysis')}>
+                Start an analysis →
+              </button>
+            </div>
+          </>
+        )}
       </section>
 
       <section className="dashboard-section">

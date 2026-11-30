@@ -13,7 +13,7 @@ interface Props {
   readings: SpectrumReading[]; // what the chart draws
   wavelengthRange: string; // e.g. "230–900 nm"
   showUploadedReading: boolean; // true = the user's file, false = lab samples
-  csvFile: File | null; // the uploaded file, for its name
+  fileName: string | null; // the analysed file's name, if showing it
   setPage: (page: Page) => void; // switch to another screen
 }
 
@@ -21,7 +21,7 @@ export default function ResultsPage({
   readings,
   wavelengthRange,
   showUploadedReading,
-  csvFile,
+  fileName,
   setPage,
 }: Props) {
   // Score every reading. Also give the chart the scored peak (reading.peak),
@@ -44,7 +44,11 @@ export default function ResultsPage({
       <section className="page-intro">
         <p className="eyebrow">SOIL ANALYSIS</p>
         <h1>Analysis Results</h1>
-        <p>Explore the available laboratory sample readings.</p>
+        <p>
+          {showUploadedReading
+            ? 'The full spectrum and score for your file.'
+            : 'Explore the available laboratory sample readings.'}
+        </p>
       </section>
 
       <section className="dashboard-panel spectrum-panel">
@@ -81,7 +85,7 @@ export default function ResultsPage({
           </div>
           <div className="spectrum-stat">
             <span>Data source</span>
-            <strong>{showUploadedReading && csvFile ? csvFile.name : 'Lab samples'}</strong>
+            <strong>{showUploadedReading && fileName ? fileName : 'Lab samples'}</strong>
           </div>
         </div>
 
@@ -124,6 +128,12 @@ export default function ResultsPage({
       </section>
 
       <div className="form-actions">
+        {/* Back to the happy / sad face for the file this chart shows. */}
+        {showUploadedReading && (
+          <button className="secondary-button" onClick={() => setPage('summary')}>
+            ← Back to result
+          </button>
+        )}
         <button className="secondary-button" onClick={() => setPage('dashboard')}>
           Back to Dashboard
         </button>
