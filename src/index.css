@@ -1453,3 +1453,95 @@ button {
 .graph-select:focus {
   border-color: #75a77a;
 }
+
+/* ---------------------------------------------------------------
+   Styles for class names that were used in App.tsx but had no CSS
+   yet (added when merging). Colours reuse the ones above.
+   --------------------------------------------------------------- */
+
+/* Small green labels above headings, e.g. "FIELD INTELLIGENCE" */
+.eyebrow,
+.dashboard-eyebrow {
+  margin: 0 0 4px;
+  color: #6a986e;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
+
+/* Green buttons: "+ New analysis" and "Continue" */
+.dashboard-new-button,
+.primary-button {
+  border: none;
+  border-radius: 8px;
+  padding: 11px 18px;
+  background: #438650;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dashboard-new-button:hover,
+.primary-button:hover:not(:disabled) {
+  background: #245c34;
+}
+
+.primary-button:disabled {
+  background: #c9d8c6;
+  cursor: not-allowed;
+}
+
+/* Light buttons: "Clear Files" and "Back to Dashboard" */
+.secondary-button {
+  background: #edf4eb;
+  color: #386342;
+  cursor: pointer;
+}
+
+/* Round "U" next to the user's name at the bottom of the sidebar.
+   Only above 650px: on phones the earlier rule hides this block. */
+@media (min-width: 651px) {
+  .sidebar-bottom {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+}
+
+.sidebar-bottom strong,
+.sidebar-bottom span {
+  display: block;
+}
+
+.user-avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+/* Green dot before "Local Workspace" in the top bar */
+.topbar-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4c9c5d;
+}
+
+/* Message under the CSV card when a file can't be used */
+.upload-error {
+  margin-top: 12px;
+  color: #b3261e;
+  font-size: 12px;
+}
