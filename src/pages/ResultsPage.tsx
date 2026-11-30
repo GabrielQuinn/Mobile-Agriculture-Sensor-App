@@ -6,7 +6,8 @@ import { useMemo } from 'react';
 import SpectrumChart from '../Visualization/spectrumChart';
 import type { SpectrumReading } from '../types/spectrum';
 import type { Page } from './navigation';
-import { scoreReading, DUMMY_SCORING_SETTINGS } from '../services/scoreReading';
+import { scoreReading } from '../services/scoreReading';
+import { DUMMY_SCORING_SETTINGS } from '../services/scoringSettings';
 
 interface Props {
   readings: SpectrumReading[]; // what the chart draws
@@ -92,23 +93,33 @@ export default function ResultsPage({
             <div className="spectrum-stat" key={reading.id}>
               <span>{reading.label} score</span>
               <strong>{result.score.toUpperCase()}</strong>
-              {/* Peak details only when there is a peak ("no data" has none). */}
-              {result.peak && result.differencePercent !== null && (
+              {/* Peak details only when there is a real peak. */}
+              {result.peak && result.percent !== null && (
                 <span>
                   Peak {result.peak.absorbance} at {result.peak.wavelength} nm (
-                  {result.differencePercent.toFixed(1)}% from reference)
+                  {result.percent.toFixed(1)}%)
+                </span>
+              )}
+              {/* Bad because there's no real peak (sugar absent, like Sample 1). */}
+              {result.score === 'bad' && result.peak === null && (
+                <span>
+                  No peak found above {DUMMY_SCORING_SETTINGS.ignoreBelowNm} nm (
+                  {DUMMY_SCORING_SETTINGS.blankPercent}%)
                 </span>
               )}
             </div>
           ))}
         </div>
         {/* Says on screen that these are dummy values. Built from the settings
-            so it stays correct if the numbers change. */}
+            (scoringSettings.ts) so it stays correct if the numbers change. */}
         <p>
           Demo scoring with dummy values, not confirmed by the lab: peak above{' '}
-          {DUMMY_SCORING_SETTINGS.ignoreBelowNm} nm within ±
-          {DUMMY_SCORING_SETTINGS.allowedVariancePercent}% of{' '}
-          {DUMMY_SCORING_SETTINGS.referencePeakAbsorbance}.
+          {DUMMY_SCORING_SETTINGS.ignoreBelowNm} nm, scaled so{' '}
+          {DUMMY_SCORING_SETTINGS.blankAbsorbance} (Sample 1) ={' '}
+          {DUMMY_SCORING_SETTINGS.blankPercent}% and{' '}
+          {DUMMY_SCORING_SETTINGS.referencePeakAbsorbance} (Sample 2) ={' '}
+          {DUMMY_SCORING_SETTINGS.referencePercent}%. Good at{' '}
+          {DUMMY_SCORING_SETTINGS.goodThresholdPercent}% or more.
         </p>
       </section>
 
