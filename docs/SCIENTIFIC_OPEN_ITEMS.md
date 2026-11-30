@@ -23,7 +23,6 @@ The software must not fill these gaps with guessed constants, equations, or clas
 ## Product decisions
 
 - Confirm whether the deployed application must load fully offline after first use.
-- Confirm the final application name and branding direction.
 - Confirm who maintains and approves reference-data updates.
 - Confirm how long browser-local history should be retained beyond the seven-day view.
 - Confirm comparison behavior for technical and paper-strip measurements.

@@ -1,4 +1,6 @@
-# Excalisys Agricultural Sensor Web Application
+# So Sweet
+
+**So Sweet** is a soil health web app built by **Excalisys**.
 
 **Authors:** Gabriel Quinn, Brianna Boyd, Faizah Qader, Griffin Robinson, Neel Patel
 
@@ -82,7 +84,7 @@ Start the local development server:
 npm run dev
 ```
 
-Open the URL printed by Vite. The current screen is the existing spectrum prototype.
+Open the URL printed by Vite to see the So Sweet app.
 
 Create and preview a production build:
 
