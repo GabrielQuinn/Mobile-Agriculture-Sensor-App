@@ -1,7 +1,12 @@
-import { useState } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import SpectrumChart from './Visualization/spectrumChart';
-import { sampleReadings } from './Visualization/sampleData';
+import { loadSampleData } from './Visualization/sampleData';
+import { describeUploadError, readAndParseFile } from './services/readSensorFile';
+import type { SpectrumReading } from './types/spectrum';
 import logo from './assets/logo.png';
+
+// The two example files from the lab, parsed once when the app starts.
+const sampleReadings = loadSampleData();
 
 type Page = 'dashboard' | 'analysis' | 'results' | 'history';
 type View = 'sample1' | 'sample2' | 'both';
@@ -11,8 +16,43 @@ export default function App() {
   const [view, setView] = useState<View>('both');
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [uploadedReading, setUploadedReading] = useState<SpectrumReading | null>(null); // the parsed CSV
+  const [uploadError, setUploadError] = useState<string | null>(null); // why the CSV could not be used
+  const [showUploadedReading, setShowUploadedReading] = useState(false); // results: upload or samples?
 
-  const readings = view === 'both' ? sampleReadings : sampleReadings.filter((r) => r.id === view);
+  const sampleView = view === 'both' ? sampleReadings : sampleReadings.filter((r) => r.id === view);
+
+  // The results screen shows the uploaded file after "Continue",
+  // and the lab samples when opened from the dashboard or history.
+  const readings = showUploadedReading && uploadedReading ? [uploadedReading] : sampleView;
+
+  // Runs when the user picks a CSV: read and parse it straight away, so any
+  // problem with the file is shown before they press Continue.
+  async function chooseCsvFile(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0] ?? null;
+    event.target.value = ''; // so the same file can be picked again
+    setCsvFile(file);
+    setUploadedReading(null);
+    setUploadError(null);
+    if (!file) return;
+
+    try {
+      setUploadedReading(await readAndParseFile(file));
+    } catch (error) {
+      setUploadError(describeUploadError(file, error));
+    }
+  }
+
+  // Opens the results screen with the lab samples (from the dashboard or history).
+  function showSamples(sampleId: View) {
+    setView(sampleId);
+    setShowUploadedReading(false);
+    setPage('results');
+  }
+
+  // Lowest and highest wavelength shown, e.g. "230–900 nm".
+  const allWavelengths = readings.flatMap((reading) => reading.wavelengths);
+  const wavelengthRange = `${Math.min(...allWavelengths)}–${Math.max(...allWavelengths)} nm`;
 
   return (
     <div className="app-layout">
@@ -123,7 +163,7 @@ export default function App() {
 
                 <div className="result-footer">
                   <span>Sample laboratory readings · Demonstration</span>
-                  <button className="result-link" onClick={() => setPage('results')}>
+                  <button className="result-link" onClick={() => showSamples(view)}>
                     View detailed analysis →
                   </button>
                 </div>
@@ -216,7 +256,7 @@ export default function App() {
                   </div>
                   <div className="spectrum-stat">
                     <span>Wavelength range</span>
-                    <strong>230–900 nm</strong>
+                    <strong>{wavelengthRange}</strong>
                   </div>
                   <div className="spectrum-stat">
                     <span>Data source</span>
@@ -224,7 +264,7 @@ export default function App() {
                   </div>
                 </div>
 
-                <button className="panel-link" onClick={() => setPage('results')}>
+                <button className="panel-link" onClick={() => showSamples(view)}>
                   Open detailed spectrum analysis →
                 </button>
               </section>
@@ -344,10 +384,7 @@ export default function App() {
                       <span className="record-demo-status">Demo</span>
                       <button
                         className="record-view-button"
-                        onClick={() => {
-                          setView(reading.id as View);
-                          setPage('results');
-                        }}
+                        onClick={() => showSamples(reading.id as View)}
                       >
                         View →
                       </button>
@@ -383,7 +420,7 @@ export default function App() {
                     className="hidden-file-input"
                     type="file"
                     accept=".csv"
-                    onChange={(e) => setCsvFile(e.target.files?.[0] ?? null)}
+                    onChange={chooseCsvFile}
                   />
 
                   <label htmlFor="csv-upload" className="upload-dropzone csv-dropzone">
@@ -396,7 +433,13 @@ export default function App() {
                     Choose CSV file
                   </label>
 
-                  {csvFile && <p className="file-selected">✓ {csvFile.name}</p>}
+                  {csvFile && uploadedReading && <p className="file-selected">✓ {csvFile.name}</p>}
+                  {/* role="alert" makes screen readers announce the problem. */}
+                  {uploadError && (
+                    <p className="upload-error" role="alert">
+                      {uploadError}
+                    </p>
+                  )}
                 </div>
 
                 {/* PAPER STRIP IMAGE CARD */}
@@ -447,6 +490,8 @@ export default function App() {
                   onClick={() => {
                     setCsvFile(null);
                     setImageFile(null);
+                    setUploadedReading(null);
+                    setUploadError(null);
                   }}
                 >
                   Clear Files
@@ -454,16 +499,19 @@ export default function App() {
 
                 <button
                   className="primary-button"
-                  disabled={!csvFile || !imageFile}
-                  onClick={() => setPage('results')}
+                  disabled={!uploadedReading} // the strip photo is optional until image analysis exists
+                  onClick={() => {
+                    setShowUploadedReading(true);
+                    setPage('results');
+                  }}
                 >
                   Continue →
                 </button>
               </div>
 
               <p className="prototype-note">
-                File selection is currently a UI demonstration. Actual sensor processing and image
-                analysis will be connected later.
+                Sensor CSV files are read and graphed now. Paper-strip image analysis and the soil
+                result will be connected once the lab provides its reference values.
               </p>
             </>
           )}
@@ -484,14 +532,18 @@ export default function App() {
                     <h2>Absorbance spectrum</h2>
                     <p>Wavelength and absorbance readings.</p>
                   </div>
-                  <span className="demo-label">DEMO DATA</span>
+                  <span className="demo-label">
+                    {showUploadedReading ? 'YOUR FILE' : 'DEMO DATA'}
+                  </span>
                 </div>
 
                 <div className="spectrum-legend">
-                  <span>
-                    <i className="legend-dot sample-dot"></i>
-                    Laboratory sample
-                  </span>
+                  {readings.map((reading) => (
+                    <span key={reading.id}>
+                      <i className="legend-dot sample-dot"></i>
+                      {reading.label}
+                    </span>
+                  ))}
                 </div>
 
                 <div className="dashboard-chart">
@@ -505,11 +557,11 @@ export default function App() {
                   </div>
                   <div className="spectrum-stat">
                     <span>Wavelength range</span>
-                    <strong>230–900 nm</strong>
+                    <strong>{wavelengthRange}</strong>
                   </div>
                   <div className="spectrum-stat">
                     <span>Data source</span>
-                    <strong>Lab samples</strong>
+                    <strong>{showUploadedReading && csvFile ? csvFile.name : 'Lab samples'}</strong>
                   </div>
                 </div>
               </section>
@@ -550,10 +602,7 @@ export default function App() {
                     <span className="sample-tag">Lab sample</span>
                     <button
                       className="small-button"
-                      onClick={() => {
-                        setView(reading.id as View);
-                        setPage('results');
-                      }}
+                      onClick={() => showSamples(reading.id as View)}
                     >
                       View
                     </button>
